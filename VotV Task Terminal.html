@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ASO-TERMINAL // Task & Reward System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #070907;
+            --bg-panel: #0c0f0c;
+            --border-dim: #2a332a;
+            --border-gold: #d4c830;
+            --text-gold: #ece045;
+            --text-green: #38e048;
+            --text-cyan: #58d8e8;
+            --text-red: #e03838;
+            --text-main: #d8e0d8;
+            --text-muted: #788878;
+        }
+
+        * {
+            box-sizing: border-box;
+            scrollbar-width: thin;
+            scrollbar-color: #3a453a #0c0f0c;
+        }
+
+        body {
+            background-color: #030403;
+            color: var(--text-main);
+            font-family: 'JetBrains Mono', monospace;
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* CRT Monitor Frame & Scanlines */
+        .crt-screen {
+            background-color: var(--bg-dark);
+            position: relative;
+            min-height: 100vh;
+            box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.9);
+        }
+
+        .crt-scanlines::before {
+            content: " ";
+            display: block;
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%, 
+                rgba(0, 0, 0, 0.28) 50%
+            ), linear-gradient(
+                90deg,
+                rgba(255, 0, 0, 0.03),
+                rgba(0, 255, 0, 0.01),
+                rgba(0, 0, 255, 0.03)
+            );
+            z-index: 50;
+            background-size: 100% 3px, 6px 100%;
+            pointer-events: none;
+        }
+
+        /* VotV Gold Tab Buttons */
+        .votv-tab {
+            background: #12140c;
+            border: 2px solid #8a8220;
+            color: #c8be38;
+            font-family: 'VT323', monospace;
+            font-size: 1.35rem;
+            letter-spacing: 0.05em;
+            padding: 0.25rem 0.9rem;
+            transition: all 0.1s ease;
+            cursor: pointer;
+            text-align: center;
+            box-shadow: inset 0 0 8px rgba(212, 200, 48, 0.1);
+        }
+
+        .votv-tab:hover {
+            border-color: var(--border-gold);
+            color: var(--text-gold);
+            background: #1e2110;
+        }
+
+        .votv-tab.active {
+            border-color: #fff258;
+            color: #fff258;
+            background: #282c12;
+            box-shadow: 0 0 10px rgba(236, 224, 69, 0.25), inset 0 0 12px rgba(236, 224, 69, 0.2);
+        }
+
+        /* Action Buttons */
+        .votv-btn {
+            background: #101810;
+            border: 1px solid var(--text-green);
+            color: var(--text-green);
+            padding: 0.5rem 1rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.12s;
+            text-transform: uppercase;
+        }
+
+        .votv-btn:hover:not(:disabled) {
+            background: var(--text-green);
+            color: #050805;
+            box-shadow: 0 0 12px rgba(56, 224, 72, 0.4);
+        }
+
+        .votv-btn:disabled {
+            border-color: #3a453a;
+            color: #556655;
+            cursor: not-allowed;
+        }
+
+        .votv-btn-gold {
+            border-color: var(--border-gold);
+            color: var(--text-gold);
+            background: #18170c;
+        }
+
+        .votv-btn-gold:hover:not(:disabled) {
+            background: var(--border-gold);
+            color: #080804;
+            box-shadow: 0 0 12px rgba(212, 200, 48, 0.4);
+        }
+
+        .votv-btn-red {
+            border-color: var(--text-red);
+            color: var(--text-red);
+            background: #180c0c;
+        }
+
+        .votv-btn-red:hover:not(:disabled) {
+            background: var(--text-red);
+            color: #080404;
+        }
+
+        /* Terminal Inputs */
+        .votv-input {
+            background: #060806;
+            border: 1px solid #3c4a3c;
+            color: var(--text-main);
+            padding: 0.5rem 0.65rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            width: 100%;
+            outline: none;
+        }
+
+        .votv-input:focus {
+            border-color: var(--border-gold);
+            box-shadow: 0 0 6px rgba(212, 200, 48, 0.2);
+        }
+
+        /* Email List Row */
+        .email-row {
+            border-bottom: 1px solid #1c241c;
+            transition: background 0.1s;
+            cursor: pointer;
+        }
+
+        .email-row:hover {
+            background: #141c14;
+        }
+
+        .email-row.selected {
+            background: #1c261c;
+            border-left: 3px solid var(--border-gold);
+        }
+
+        .pixel-font {
+            font-family: 'VT323', monospace;
+        }
+
+        /* Notification Toast */
+        @keyframes slideIn {
+            from { transform: translateY(-20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .toast-anim {
+            animation: slideIn 0.2s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="crt-screen crt-scanlines flex flex-col">
+
+    <!-- Top Terminal Bezel & Navigation -->
+    <header class="border-b-2 border-[#3c463c] bg-[#0a0d0a] p-2 sm:p-3 sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto flex flex-col gap-2">
+            
+            <!-- Status Strip -->
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-[#1e261e] pb-1.5">
+                <div class="flex items-center gap-3">
+                    <span class="text-[#38e048] font-bold tracking-wider">● ASO-OS v0.8.2</span>
+                    <span class="text-[#788878] hidden sm:inline">TERMINAL_ID: KEL-01</span>
+                </div>
+                
+                <div class="flex items-center gap-3 sm:gap-5">
+                    <!-- Balance -->
+                    <div class="bg-[#14180c] border border-[#8a8220] px-2.5 py-0.5 flex items-center gap-2">
+                        <span class="text-[#a8a030] text-[11px]">CREDITS:</span>
+                        <span id="balance-display" class="text-[#fff258] font-bold text-sm">0 PTS</span>
+                    </div>
+
+                    <!-- Clock & Day -->
+                    <div class="text-[#58d8e8] font-bold tracking-wider" id="clock-display">
+                        00:00 D:1
+                    </div>
+
+                    <!-- Sound Toggle -->
+                    <button id="sound-toggle" onclick="toggleSound()" class="text-[#788878] hover:text-[#ece045] border border-[#2a332a] px-2 py-0.5 text-[11px]" title="Звук терминала">
+                        SND: ON
+                    </button>
+                </div>
+            </div>
+
+            <!-- Main VotV Navigation Tabs -->
+            <nav class="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2 pt-0.5">
+                <button onclick="switchTab('email')" id="tab-email" class="votv-tab active flex items-center justify-center gap-2">
+                    <span>Email</span>
+                    <span id="unread-badge" class="text-xs bg-[#e03838] text-white px-1.5 py-0.2 rounded-none font-mono hidden">0</span>
+                </button>
+                <button onclick="switchTab('store')" id="tab-store" class="votv-tab">
+                    Store
+                </button>
+                <button onclick="switchTab('scheduler')" id="tab-scheduler" class="votv-tab">
+                    Scheduler
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Toast Notification Area -->
+    <div id="toast-container" class="fixed top-24 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- Main Monitor Viewport -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-3 flex flex-col">
+
+        <!-- ==================== TAB 1: EMAIL (INBOX & TASKS) ==================== -->
+        <section id="view-email" class="flex-1 grid grid-cols-1 lg:grid-cols-12 border-2 border-[#3c463c] bg-[#090c09] min-h-[72vh]">
+            
+            <!-- Left Pane: Inbox List -->
+            <div class="lg:col-span-5 border-b-2 lg:border-b-0 lg:border-r-2 border-[#3c463c] flex flex-col max-h-[45vh] lg:max-h-[78vh]">
+                <div class="bg-[#111611] border-b border-[#2a332a] px-3 py-1.5 flex justify-between items-center text-xs text-[#788878]">
+                    <span>INBOX // ВХОДЯЩИЕ ЗАДАЧИ</span>
+                    <button onclick="switchTab('scheduler')" class="text-[#ece045] hover:underline">+ НОВОЕ ПИСЬМО</button>
+                </div>
+                
+                <div id="email-list" class="overflow-y-auto flex-1 divide-y divide-[#1a221a]">
+                    <!-- Emails injected here via JS -->
+                </div>
+            </div>
+
+            <!-- Right Pane: Email Reader & Task Action -->
+            <div class="lg:col-span-7 flex flex-col bg-[#070907] min-h-[38vh]">
+                <div id="email-reader-empty" class="flex-1 flex flex-col items-center justify-center p-6 text-center text-[#556655]">
+                    <div class="pixel-font text-2xl mb-1">[ NO SIGNAL SELECTED ]</div>
+                    <p class="text-xs">Выберите письмо из списка слева для просмотра задачи</p>
+                </div>
+
+                <div id="email-reader-content" class="hidden flex-1 flex flex-col justify-between p-3 sm:p-5">
+                    <div>
+                        <!-- Header Meta (Like Dr_Bao 21:19 D:29) -->
+                        <div class="flex flex-wrap justify-between items-center border-b-2 border-[#2a332a] pb-2 mb-3 gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="inline-block w-3 h-3 bg-[#38e048]"></span>
+                                <span id="reader-sender" class="text-[#38e048] font-bold text-lg sm:text-xl tracking-wide">Dr_Bao</span>
+                            </div>
+                            <div id="reader-time" class="text-[#58d8e8] font-bold text-sm sm:text-base">
+                                08:00 D:1
+                            </div>
+                        </div>
+
+                        <!-- Subject -->
+                        <div class="mb-4">
+                            <div id="reader-subject" class="text-[#38e048] font-bold text-base sm:text-lg mb-1">
+                                Daily task
+                            </div>
+                            <div class="inline-block bg-[#161a0e] border border-[#8a8220] px-2 py-0.5 text-xs text-[#ece045]">
+                                НАГРАДА: <span id="reader-reward" class="font-bold">+25 PTS</span>
+                            </div>
+                        </div>
+
+                        <!-- Body Text -->
+                        <div id="reader-body" class="text-[#d8e0d8] text-sm sm:text-base leading-relaxed whitespace-pre-wrap border-l-2 border-[#2a332a] pl-3 py-1 mb-6">
+                            Текст задачи...
+                        </div>
+                    </div>
+
+                    <!-- Bottom Action Bar -->
+                    <div class="border-t border-[#2a332a] pt-4 flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2">
+                            <button id="btn-complete-task" onclick="completeCurrentEmail()" class="votv-btn">
+                                [ ВЫПОЛНИТЬ ЗАДАЧУ ]
+                            </button>
+                            <span id="badge-completed" class="hidden text-xs font-bold text-[#38e048] border border-[#38e048] px-3 py-2 bg-[#0d1c0e]">
+                                ✔ ВЫПОЛНЕНО
+                            </span>
+                        </div>
+
+                        <button onclick="deleteCurrentEmail()" class="votv-btn votv-btn-red text-xs py-1.5 px-3">
+                            УДАЛИТЬ
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: STORE (REWARDS SHOP) ==================== -->
+        <section id="view-store" class="hidden flex-1 flex flex-col gap-4 border-2 border-[#3c463c] bg-[#090c09] p-3 sm:p-5">
+            <div class="flex flex-wrap justify-between items-center border-b-2 border-[#2a332a] pb-3 gap-2">
+                <div>
+                    <h2 class="pixel-font text-2xl sm:text-3xl text-[#ece045] tracking-wide">STORE // ТЕРМИНАЛ НАГРАД</h2>
+                    <p class="text-xs text-[#788878]">Обменивайте заработанные очки на реальные поощрения и отдых</p>
+                </div>
+                <div class="text-right">
+                    <span class="text-xs text-[#788878] block">ДОСТУПНЫЙ БАЛАНС</span>
+                    <span id="store-balance" class="text-xl font-bold text-[#fff258]">0 PTS</span>
+                </div>
+            </div>
+
+            <!-- Store Items Grid -->
+            <div id="store-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                <!-- Store cards injected via JS -->
+            </div>
+
+            <!-- Add New Reward Form & Purchase History -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 pt-4 border-t-2 border-[#2a332a]">
+                
+                <!-- Add Reward Form -->
+                <div class="border border-[#2a332a] bg-[#0c100c] p-3 sm:p-4">
+                    <h3 class="text-sm font-bold text-[#ece045] mb-3 uppercase">+ Добавить свою награду в магазин</h3>
+                    <form onsubmit="addStoreItem(event)" class="flex flex-col gap-2.5">
+                        <div>
+                            <label class="text-[11px] text-[#788878] block mb-1">НАЗВАНИЕ НАГРАДЫ</label>
+                            <input type="text" id="new-item-title" required placeholder="Например: Вкусный перекус / Кофе" class="votv-input">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-[11px] text-[#788878] block mb-1">СТОИМОСТЬ (PTS)</label>
+                                <input type="number" id="new-item-cost" required min="1" value="50" class="votv-input">
+                            </div>
+                            <div>
+                                <label class="text-[11px] text-[#788878] block mb-1">КАТЕГОРИЯ / ТЕГ</label>
+                                <input type="text" id="new-item-tag" placeholder="Еда / Отдых" value="Отдых" class="votv-input">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-[11px] text-[#788878] block mb-1">ОПИСАНИЕ</label>
+                            <input type="text" id="new-item-desc" placeholder="Разрешить себе расслабиться без чувства вины" class="votv-input">
+                        </div>
+                        <button type="submit" class="votv-btn votv-btn-gold mt-1">
+                            [ ДОБАВИТЬ В МАГАЗИН ]
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Purchase Log -->
+                <div class="border border-[#2a332a] bg-[#0c100c] p-3 sm:p-4 flex flex-col max-h-72">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="text-sm font-bold text-[#58d8e8] uppercase">ЛОГ ПОКУПОК (PACKAGE LOG)</h3>
+                        <button onclick="clearPurchaseLog()" class="text-[11px] text-[#788878] hover:text-[#e03838]">Очистить</button>
+                    </div>
+                    <div id="purchase-log" class="overflow-y-auto flex-1 text-xs space-y-1.5 divide-y divide-[#1a221a]">
+                        <!-- Logs injected here -->
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: SCHEDULER (CREATE & AUTO-SEND) ==================== -->
+        <section id="view-scheduler" class="hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 border-2 border-[#3c463c] bg-[#090c09] p-3 sm:p-5">
+            
+            <!-- Left: Create Email / Auto-Rule Form -->
+            <div class="lg:col-span-5 border border-[#2a332a] bg-[#0c100c] p-3 sm:p-4">
+                <h2 class="pixel-font text-2xl text-[#ece045] mb-1">СОЗДАТЬ ПИСЬМО / ЗАДАЧУ</h2>
+                <p class="text-xs text-[#788878] mb-4">Отправьте задачу прямо сейчас или настройте авто-доставку по времени</p>
+
+                <form onsubmit="handleCreateEmail(event)" class="flex flex-col gap-3">
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="text-[11px] text-[#788878] block mb-1">ОТПРАВИТЕЛЬ</label>
+                            <input type="text" id="sched-sender" required value="Dr_Bao" placeholder="Dr_Bao / Auto" class="votv-input text-[#38e048]">
+                        </div>
+                        <div>
+                            <label class="text-[11px] text-[#788878] block mb-1">НАГРАДА (PTS)</label>
+                            <input type="number" id="sched-reward" required min="0" value="25" class="votv-input text-[#ece045]">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] text-[#788878] block mb-1">ТЕМА ПИСЬМА (ЗАГОЛОВОК ЗАДАЧИ)</label>
+                        <input type="text" id="sched-subject" required placeholder="Например: Daily task / Тренировка" class="votv-input">
+                    </div>
+
+                    <div>
+                        <label class="text-[11px] text-[#788878] block mb-1">ТЕКСТ ЗАДАЧИ</label>
+                        <textarea id="sched-body" rows="3" required placeholder="Опишите, что именно нужно сделать для получения очков..." class="votv-input"></textarea>
+                    </div>
+
+                    <!-- Delivery Mode -->
+                    <div class="border-t border-[#2a332a] pt-3">
+                        <label class="text-[11px] text-[#58d8e8] font-bold block mb-2">РЕЖИМ ОТПРАВКИ:</label>
+                        <div class="grid grid-cols-2 gap-2 mb-3">
+                            <label class="border border-[#3c4a3c] p-2 text-xs flex items-center gap-2 cursor-pointer bg-[#080a08]">
+                                <input type="radio" name="deliveryMode" value="now" checked onchange="toggleScheduleOptions()">
+                                <span>Отправить сразу</span>
+                            </label>
+                            <label class="border border-[#3c4a3c] p-2 text-xs flex items-center gap-2 cursor-pointer bg-[#080a08]">
+                                <input type="radio" name="deliveryMode" value="schedule" onchange="toggleScheduleOptions()">
+                                <span class="text-[#ece045]">Авто-расписание</span>
+                            </label>
+                        </div>
+
+                        <!-- Schedule Settings (Hidden if "Send Now") -->
+                        <div id="schedule-options" class="hidden bg-[#080b08] border border-[#8a8220] p-3 space-y-3">
+                            <div>
+                                <label class="text-[11px] text-[#ece045] block mb-1">ВРЕМЯ ПОЛУЧЕНИЯ ПИСЬМА</label>
+                                <input type="time" id="sched-time" value="09:00" class="votv-input">
+                            </div>
+
+                            <div>
+                                <label class="text-[11px] text-[#788878] block mb-1">ДНИ НЕДЕЛИ (ЕСЛИ НЕ ВЫБРАНЫ — КАЖДЫЙ ДЕНЬ)</label>
+                                <div class="flex flex-wrap gap-1 text-xs" id="weekday-selector">
+                                    <label class="border border-[#3c4a3c] px-2 py-1 cursor-pointer"><input type="checkbox" value="1" class="mr-1">Пн</label>
+                                    <label class="border border-[#3c4a3c] px-2 py-1 cursor-pointer"><input type="checkbox" value="2" class="mr-1">Вт</label>
+                                    <label class="border border-[#3c4a3c] px-2 py-1 cursor-pointer"><input type="checkbox" value="3" class="mr-1">Ср</label>
+                                    <label class="border border-[#3c4a3c] px-2 py-1 cursor-pointer"><input type="checkbox" value="4" class="mr-1">Чт</label>
+                                    <label class="border border-[#3c4a3c] px-2 py-1 cursor-pointer"><input type="checkbox" value="5" class="mr-1">Пт</label>
+                                    <label class="border border-[#3c4a3c] px-2 py-1 cursor-pointer"><input type="checkbox" value="6" class="mr-1">Сб</label>
+                                    <label class="border border-[#3c4a3c] px-2 py-1 cursor-pointer"><input type="checkbox" value="0" class="mr-1">Вс</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="votv-btn mt-1">
+                        [ ПОДТВЕРДИТЬ И ЗАПУСТИТЬ ]
+                    </button>
+                </form>
+            </div>
+
+            <!-- Right: Active Auto-Schedules List -->
+            <div class="lg:col-span-7 border border-[#2a332a] bg-[#0c100c] p-3 sm:p-4 flex flex-col">
+                <div class="flex justify-between items-center border-b border-[#2a332a] pb-2 mb-3">
+                    <div>
+                        <h2 class="pixel-font text-2xl text-[#58d8e8]">АКТИВНЫЕ ПРАВИЛА АВТО-ОТПРАВКИ</h2>
+                        <p class="text-xs text-[#788878]">Система автоматически проверяет время и доставляет письма во входящие</p>
+                    </div>
+                </div>
+
+                <div id="schedules-list" class="space-y-2.5 overflow-y-auto flex-1">
+                    <!-- Schedule rules injected via JS -->
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <script>
+        // ==================== AUDIO ENGINE (RETRO TERMINAL BEEPS) ====================
+        let soundEnabled = true;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playTone(freq = 600, type = 'square', duration = 0.05, vol = 0.04) {
+            if (!soundEnabled) return;
+            try {
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (e) {}
+        }
+
+        function playClick() { playTone(750, 'square', 0.035, 0.03); }
+        function playSuccess() {
+            playTone(523.25, 'square', 0.08, 0.04);
+            setTimeout(() => playTone(659.25, 'square', 0.08, 0.04), 80);
+            setTimeout(() => playTone(783.99, 'square', 0.14, 0.05), 160);
+        }
+        function playNewMail() {
+            playTone(880, 'triangle', 0.09, 0.05);
+            setTimeout(() => playTone(1174.66, 'triangle', 0.12, 0.05), 100);
+        }
+        function playError() {
+            playTone(180, 'sawtooth', 0.15, 0.05);
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-toggle').textContent = soundEnabled ? 'SND: ON' : 'SND: OFF';
+            if (soundEnabled) playClick();
+        }
+
+        // ==================== STATE & LOCALSTORAGE ====================
+        const STORAGE_KEY = 'votv_task_terminal_v1';
+
+        const defaultState = {
+            balance: 75,
+            startDate: new Date().toISOString().split('T')[0],
+            selectedEmailId: 'mail-1',
+            emails: [
+                {
+                    id: 'mail-1',
+                    sender: 'Dr_Bao',
+                    subject: 'Daily task',
+                    body: 'Доброе утро, оператор.\n\nТвоя основная задача на сегодня: составить план дел и выполнить первую важную задачу без отвлечений на телефон (минимум 30 минут фокуса).\n\nПосле выполнения нажми кнопку ниже для начисления кредитов.',
+                    reward: 40,
+                    time: '08:00',
+                    day: 1,
+                    completed: false,
+                    read: false
+                },
+                {
+                    id: 'mail-2',
+                    sender: 'Auto',
+                    subject: 'Package received // Инструкция',
+                    body: 'СИСТЕМНОЕ УВЕДОМЛЕНИЕ:\n\n1. Выполняй задачи во вкладке [Email] и получай очки (PTS).\n2. Во вкладке [Scheduler] создавай свои задачи и настраивай время, когда они будут автоматически приходить тебе на почту.\n3. Во вкладке [Store] трать очки на перекусы, игры и отдых.',
+                    reward: 35,
+                    time: '08:05',
+                    day: 1,
+                    completed: false,
+                    read: true
+                },
+                {
+                    id: 'mail-3',
+                    sender: 'Dr_Ena',
+                    subject: 'Физическая разминка',
+                    body: 'Не засиживайся перед монитором слишком долго. Сделай 15 приседаний, потяни спину и выпей стакан чистой воды.',
+                    reward: 25,
+                    time: '12:30',
+                    day: 1,
+                    completed: false,
+                    read: true
+                }
+            ],
+            schedules: [
+                {
+                    id: 'sched-1',
+                    sender: 'Dr_Bao',
+                    subject: 'Daily task // Утренний отчёт',
+                    body: 'Проверить список задач на день, заправить кровать и настроиться на продуктивную работу.',
+                    reward: 30,
+                    time: '09:00',
+                    days: [], // Empty means every day
+                    active: true,
+                    lastTriggeredDate: ''
+                },
+                {
+                    id: 'sched-2',
+                    sender: 'Dr_Ken',
+                    subject: 'Вечерняя уборка стола',
+                    body: 'Убрать лишние кружки и мусор со стола перед сном, чтобы завтра начать день в чистоте.',
+                    reward: 20,
+                    time: '21:00',
+                    days: [],
+                    active: true,
+                    lastTriggeredDate: ''
+                }
+            ],
+            storeItems: [
+                {
+                    id: 'item-1',
+                    title: 'Перекусить / Вкусняшка',
+                    cost: 50,
+                    tag: 'ЕДА',
+                    desc: 'Заслуженный перекус или любимый напиток.'
+                },
+                {
+                    id: 'item-2',
+                    title: '1 час в игры / YouTube',
+                    cost: 100,
+                    tag: 'ОТДЫХ',
+                    desc: 'Час чистого отдыха без угрызений совести.'
+                },
+                {
+                    id: 'item-3',
+                    title: 'Заказать доставку еды',
+                    cost: 300,
+                    tag: 'НАГРАДА',
+                    desc: 'Крупная награда за серию выполненных задач.'
+                }
+            ],
+            purchaseLog: [
+                { time: '08:10', title: 'Инициализация терминала', cost: 0 }
+            ]
+        };
+
+        let state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaultState;
+
+        function saveState() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+            updateTopBar();
+        }
+
+        // ==================== NAVIGATION & UI UPDATES ====================
+        function switchTab(tabName) {
+            playClick();
+            ['email', 'store', 'scheduler'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).classList.remove('active');
+            });
+            document.getElementById(`view-${tabName}`).classList.remove('hidden');
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+
+            if (tabName === 'email') renderEmailList();
+            if (tabName === 'store') renderStore();
+            if (tabName === 'scheduler') renderSchedules();
+        }
+
+        function getDayNumber() {
+            const start = new Date(state.startDate);
+            const now = new Date();
+            const diff = Math.floor((now - start) / (1000 * 60 * 60 * 24));
+            return Math.max(1, diff + 1);
+        }
+
+        function getFormattedTime() {
+            const now = new Date();
+            return now.toTimeString().slice(0, 5);
+        }
+
+        function updateTopBar() {
+            document.getElementById('balance-display').textContent = `${state.balance} PTS`;
+            const storeBal = document.getElementById('store-balance');
+            if (storeBal) storeBal.textContent = `${state.balance} PTS`;
+
+            document.getElementById('clock-display').textContent = `${getFormattedTime()} D:${getDayNumber()}`;
+
+            const uncompletedCount = state.emails.filter(e => !e.completed).length;
+            const badge = document.getElementById('unread-badge');
+            if (uncompletedCount > 0) {
+                badge.textContent = uncompletedCount;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function showToast(title, subtitle, color = '#ece045') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = 'toast-anim bg-[#0c100c] border-2 p-2.5 shadow-lg pointer-events-auto';
+            toast.style.borderColor = color;
+            toast.innerHTML = `
+                <div class="text-xs font-bold" style="color: ${color}">${title}</div>
+                <div class="text-[11px] text-[#d8e0d8] mt-0.5">${subtitle}</div>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transition = 'opacity 0.3s';
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        // ==================== EMAIL / INBOX LOGIC ====================
+        function renderEmailList() {
+            const listEl = document.getElementById('email-list');
+            listEl.innerHTML = '';
+
+            if (state.emails.length === 0) {
+                listEl.innerHTML = `<div class="p-4 text-xs text-[#556655] text-center">Входящих писем нет</div>`;
+                renderEmailReader();
+                return;
+            }
+
+            state.emails.forEach(email => {
+                const isSelected = email.id === state.selectedEmailId;
+                const row = document.createElement('div');
+                row.className = `email-row px-2.5 py-2 flex items-center justify-between gap-2 text-xs sm:text-sm ${isSelected ? 'selected' : ''}`;
+                row.onclick = () => selectEmail(email.id);
+
+                // Status box (Red X like screenshot for active task, Green check for done)
+                const statusIcon = email.completed 
+                    ? `<span class="text-[#38e048] font-bold w-4 text-center">✔</span>`
+                    : `<span class="text-[#e03838] font-bold w-4 text-center">✖</span>`;
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        ${statusIcon}
+                        <span class="text-[#38e048] font-bold shrink-0 w-20 truncate">${email.sender}</span>
+                        <span class="${email.completed ? 'text-[#687868] line-through' : 'text-[#d8e0d8]'} truncate">${email.subject}</span>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="text-[11px] text-[#ece045]">+${email.reward}</span>
+                        <span class="text-[#58d8e8] font-mono text-xs">${email.time}</span>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+
+            renderEmailReader();
+        }
+
+        function selectEmail(id) {
+            playClick();
+            state.selectedEmailId = id;
+            const mail = state.emails.find(e => e.id === id);
+            if (mail) mail.read = true;
+            saveState();
+            renderEmailList();
+        }
+
+        function renderEmailReader() {
+            const mail = state.emails.find(e => e.id === state.selectedEmailId);
+            const emptyEl = document.getElementById('email-reader-empty');
+            const contentEl = document.getElementById('email-reader-content');
+
+            if (!mail) {
+                emptyEl.classList.remove('hidden');
+                contentEl.classList.add('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            contentEl.classList.remove('hidden');
+
+            document.getElementById('reader-sender').textContent = mail.sender;
+            document.getElementById('reader-time').textContent = `${mail.time} D:${mail.day || 1}`;
+            document.getElementById('reader-subject').textContent = mail.subject;
+            document.getElementById('reader-reward').textContent = `+${mail.reward} PTS`;
+            document.getElementById('reader-body').textContent = mail.body;
+
+            const btnComplete = document.getElementById('btn-complete-task');
+            const badgeCompleted = document.getElementById('badge-completed');
+
+            if (mail.completed) {
+                btnComplete.classList.add('hidden');
+                badgeCompleted.classList.remove('hidden');
+            } else {
+                btnComplete.classList.remove('hidden');
+                badgeCompleted.classList.add('hidden');
+            }
+        }
+
+        function completeCurrentEmail() {
+            const mail = state.emails.find(e => e.id === state.selectedEmailId);
+            if (!mail || mail.completed) return;
+
+            mail.completed = true;
+            state.balance += Number(mail.reward);
+            playSuccess();
+            saveState();
+            renderEmailList();
+            showToast('ЗАДАЧА ВЫПОЛНЕНА', `Начислено +${mail.reward} PTS`, '#38e048');
+        }
+
+        function deleteCurrentEmail() {
+            if (!state.selectedEmailId) return;
+            playClick();
+            state.emails = state.emails.filter(e => e.id !== state.selectedEmailId);
+            state.selectedEmailId = state.emails.length > 0 ? state.emails[0].id : null;
+            saveState();
+            renderEmailList();
+        }
+
+        // ==================== SCHEDULER & AUTO-DELIVERY ====================
+        function toggleScheduleOptions() {
+            playClick();
+            const mode = document.querySelector('input[name="deliveryMode"]:checked').value;
+            const opts = document.getElementById('schedule-options');
+            if (mode === 'schedule') {
+                opts.classList.remove('hidden');
+            } else {
+                opts.classList.add('hidden');
+            }
+        }
+
+        function handleCreateEmail(e) {
+            e.preventDefault();
+            const sender = document.getElementById('sched-sender').value.trim() || 'Dr_Bao';
+            const reward = parseInt(document.getElementById('sched-reward').value, 10) || 0;
+            const subject = document.getElementById('sched-subject').value.trim();
+            const body = document.getElementById('sched-body').value.trim();
+            const mode = document.querySelector('input[name="deliveryMode"]:checked').value;
+
+            if (mode === 'now') {
+                deliverEmailToInbox({ sender, subject, body, reward });
+                playNewMail();
+                showToast('ПИСЬМО ОТПРАВЛЕНО', `От: ${sender} — "${subject}"`, '#58d8e8');
+                switchTab('email');
+            } else {
+                const time = document.getElementById('sched-time').value || '09:00';
+                const checkedDays = Array.from(document.querySelectorAll('#weekday-selector input:checked'))
+                    .map(cb => parseInt(cb.value, 10));
+
+                const newRule = {
+                    id: 'sched-' + Date.now(),
+                    sender,
+                    subject,
+                    body,
+                    reward,
+                    time,
+                    days: checkedDays,
+                    active: true,
+                    lastTriggeredDate: ''
+                };
+
+                state.schedules.unshift(newRule);
+                playSuccess();
+                saveState();
+                renderSchedules();
+                showToast('РАСПИСАНИЕ СОЗДАНО', `Авто-отправка в ${time}`, '#ece045');
+            }
+
+            document.getElementById('sched-subject').value = '';
+            document.getElementById('sched-body').value = '';
+        }
+
+        function deliverEmailToInbox({ sender, subject, body, reward }) {
+            const newMail = {
+                id: 'mail-' + Date.now() + Math.random().toString(36).substr(2, 4),
+                sender,
+                subject,
+                body,
+                reward: Number(reward),
+                time: getFormattedTime(),
+                day: getDayNumber(),
+                completed: false,
+                read: false
+            };
+            state.emails.unshift(newMail);
+            state.selectedEmailId = newMail.id;
+            saveState();
+            if (!document.getElementById('view-email').classList.contains('hidden')) {
+                renderEmailList();
+            }
+        }
+
+        function renderSchedules() {
+            const container = document.getElementById('schedules-list');
+            container.innerHTML = '';
+
+            if (state.schedules.length === 0) {
+                container.innerHTML = `<div class="text-xs text-[#556655] p-4 text-center border border-dashed border-[#2a332a]">Нет настроенных авто-писем. Создайте первое слева!</div>`;
+                return;
+            }
+
+            const dayNames = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+
+            state.schedules.forEach(rule => {
+                const daysText = (!rule.days || rule.days.length === 0)
+                    ? 'Каждый день'
+                    : rule.days.map(d => dayNames[d]).join(', ');
+
+                const card = document.createElement('div');
+                card.className = `border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${rule.active ? 'border-[#3c4a3c] bg-[#090d09]' : 'border-[#1f241f] bg-[#070807] opacity-60'}`;
+                card.innerHTML = `
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-[#58d8e8] font-bold text-sm">[${rule.time}]</span>
+                            <span class="text-[#38e048] font-bold text-xs">${rule.sender}</span>
+                            <span class="text-[#d8e0d8] font-bold text-sm">${rule.subject}</span>
+                            <span class="text-xs text-[#ece045]">(+${rule.reward} PTS)</span>
+                        </div>
+                        <div class="text-[11px] text-[#788878]">Повтор: ${daysText}</div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button onclick="triggerScheduleNow('${rule.id}')" class="votv-btn text-[11px] py-1 px-2" title="Проверить доставку прямо сейчас">
+                            ТЕСТ
+                        </button>
+                        <button onclick="toggleScheduleRule('${rule.id}')" class="votv-btn votv-btn-gold text-[11px] py-1 px-2">
+                            ${rule.active ? 'ВКЛ' : 'ВЫКЛ'}
+                        </button>
+                        <button onclick="deleteScheduleRule('${rule.id}')" class="votv-btn votv-btn-red text-[11px] py-1 px-2">
+                            X
+                        </button>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        function triggerScheduleNow(id) {
+            const rule = state.schedules.find(r => r.id === id);
+            if (!rule) return;
+            deliverEmailToInbox(rule);
+            playNewMail();
+            showToast('ВХОДЯЩЕЕ ПИСЬМО!', `${rule.sender}: ${rule.subject}`, '#38e048');
+        }
+
+        function toggleScheduleRule(id) {
+            playClick();
+            const rule = state.schedules.find(r => r.id === id);
+            if (rule) {
+                rule.active = !rule.active;
+                saveState();
+                renderSchedules();
+            }
+        }
+
+        function deleteScheduleRule(id) {
+            playClick();
+            state.schedules = state.schedules.filter(r => r.id !== id);
+            saveState();
+            renderSchedules();
+        }
+
+        // Background check every 5 seconds for scheduled emails
+        function checkScheduledEmails() {
+            updateTopBar();
+            const now = new Date();
+            const currentHHMM = now.toTimeString().slice(0, 5);
+            const currentDayOfWeek = now.getDay();
+            const todayStr = now.toISOString().split('T')[0] + '_' + currentHHMM;
+
+            let deliveredAny = false;
+
+            state.schedules.forEach(rule => {
+                if (!rule.active) return;
+                if (rule.lastTriggeredDate === todayStr) return;
+
+                const dayMatches = (!rule.days || rule.days.length === 0) || rule.days.includes(currentDayOfWeek);
+                if (dayMatches && rule.time === currentHHMM) {
+                    rule.lastTriggeredDate = todayStr;
+                    deliverEmailToInbox(rule);
+                    deliveredAny = true;
+                    showToast('НОВОЕ ПИСЬМО ПО РАСПИСАНИЮ', `${rule.sender}: ${rule.subject}`, '#38e048');
+                }
+            });
+
+            if (deliveredAny) {
+                playNewMail();
+                saveState();
+            }
+        }
+
+        // ==================== STORE LOGIC ====================
+        function renderStore() {
+            updateTopBar();
+            const grid = document.getElementById('store-grid');
+            grid.innerHTML = '';
+
+            state.storeItems.forEach(item => {
+                const canAfford = state.balance >= item.cost;
+                const card = document.createElement('div');
+                card.className = 'border border-[#3c4a3c] bg-[#0c100c] p-3.5 flex flex-col justify-between gap-3';
+                card.innerHTML = `
+                    <div>
+                        <div class="flex justify-between items-start gap-2 mb-1.5">
+                            <span class="text-[10px] border border-[#58d8e8] text-[#58d8e8] px-1.5 py-0.2 uppercase">${item.tag || 'ITEM'}</span>
+                            <button onclick="deleteStoreItem('${item.id}')" class="text-xs text-[#556655] hover:text-[#e03838]" title="Удалить товар">[x]</button>
+                        </div>
+                        <h4 class="text-[#d8e0d8] font-bold text-base mb-1">${item.title}</h4>
+                        <p class="text-xs text-[#788878]">${item.desc || ''}</p>
+                    </div>
+
+                    <div class="border-t border-[#1e261e] pt-2.5 flex items-center justify-between">
+                        <span class="text-[#ece045] font-bold text-sm">${item.cost} PTS</span>
+                        <button onclick="buyStoreItem('${item.id}')" ${canAfford ? '' : 'disabled'} class="votv-btn votv-btn-gold text-xs py-1.5 px-3">
+                            ${canAfford ? '[ КУПИТЬ ]' : 'МАЛО PTS'}
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            renderPurchaseLog();
+        }
+
+        function buyStoreItem(id) {
+            const item = state.storeItems.find(i => i.id === id);
+            if (!item) return;
+
+            if (state.balance < item.cost) {
+                playError();
+                showToast('ОШИБКА ДОСТУПА', 'Недостаточно кредитов (PTS)', '#e03838');
+                return;
+            }
+
+            state.balance -= item.cost;
+            state.purchaseLog.unshift({
+                time: `${getFormattedTime()} D:${getDayNumber()}`,
+                title: item.title,
+                cost: item.cost
+            });
+
+            // Also send an Auto receipt email just like VotV "Package received"!
+            deliverEmailToInbox({
+                sender: 'Auto',
+                subject: 'Package received // Награда активирована',
+                body: `Вы обменяли ${item.cost} PTS на награду:\n"${item.title}"\n\nПриятного отдыха, оператор!`,
+                reward: 0
+            });
+
+            playSuccess();
+            saveState();
+            renderStore();
+            showToast('ПОКУПКА ОФОРМЛЕНА', `Списано ${item.cost} PTS: ${item.title}`, '#ece045');
+        }
+
+        function addStoreItem(e) {
+            e.preventDefault();
+            const title = document.getElementById('new-item-title').value.trim();
+            const cost = parseInt(document.getElementById('new-item-cost').value, 10) || 10;
+            const tag = document.getElementById('new-item-tag').value.trim() || 'НАГРАДА';
+            const desc = document.getElementById('new-item-desc').value.trim();
+
+            state.storeItems.push({
+                id: 'item-' + Date.now(),
+                title,
+                cost,
+                tag,
+                desc
+            });
+
+            playSuccess();
+            saveState();
+            renderStore();
+            e.target.reset();
+            document.getElementById('new-item-cost').value = 50;
+            showToast('ТОВАР ДОБАВЛЕН', `${title} (${cost} PTS)`, '#ece045');
+        }
+
+        function deleteStoreItem(id) {
+            playClick();
+            state.storeItems = state.storeItems.filter(i => i.id !== id);
+            saveState();
+            renderStore();
+        }
+
+        function renderPurchaseLog() {
+            const logEl = document.getElementById('purchase-log');
+            logEl.innerHTML = '';
+            if (state.purchaseLog.length === 0) {
+                logEl.innerHTML = `<div class="text-[#556655]">История покупок пуста</div>`;
+                return;
+            }
+            state.purchaseLog.forEach(entry => {
+                const row = document.createElement('div');
+                row.className = 'py-1 flex justify-between items-center text-xs';
+                row.innerHTML = `
+                    <div>
+                        <span class="text-[#58d8e8] mr-2">[${entry.time}]</span>
+                        <span class="text-[#d8e0d8]">${entry.title}</span>
+                    </div>
+                    <span class="text-[#e03838]">-${entry.cost} PTS</span>
+                `;
+                logEl.appendChild(row);
+            });
+        }
+
+        function clearPurchaseLog() {
+            playClick();
+            state.purchaseLog = [];
+            saveState();
+            renderPurchaseLog();
+        }
+
+        // ==================== INIT ====================
+        window.onload = function() {
+            updateTopBar();
+            renderEmailList();
+            setInterval(checkScheduledEmails, 5000);
+        };
+    </script>
+</body>
+</html>
